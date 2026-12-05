@@ -23,7 +23,15 @@ async function readState() {
 
 const server = createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Access-Control-Allow-Origin', process.env.CORS_ORIGIN || 'http://localhost:5173')
+  const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+  const requestOrigin = req.headers.origin
+  if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', requestOrigin)
+    res.setHeader('Vary', 'Origin')
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') { res.writeHead(204).end(); return }
@@ -78,5 +86,5 @@ const server = createServer(async (req, res) => {
   res.writeHead(404).end(JSON.stringify({ error: 'Not found.' }))
 })
 
-const port = Number(process.env.API_PORT || 3001)
-server.listen(port, '127.0.0.1', () => console.log(`ELBOW CPM API listening on http://127.0.0.1:${port}`))
+const port = Number(process.env.PORT || process.env.API_PORT || 3001)
+server.listen(port, '0.0.0.0', () => console.log(`ELBOW CPM API listening on port ${port}`))
