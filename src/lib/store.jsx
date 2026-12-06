@@ -580,9 +580,15 @@ export function CPMProvider({ children }) {
       return
     }
 
-    const scheduledSession = patients.find((patient) => patient.id === activePatId)?.scheduledSessions
-      ?.filter((session) => session.status === 'Scheduled')
-      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0]
+    const scheduled = (patients.find((patient) => patient.id === activePatId)?.scheduledSessions || [])
+      .filter((session) => session.status === 'Scheduled' && Number.isFinite(new Date(session.scheduledAt).getTime()))
+      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+    const nextScheduledSession = scheduled.find((session) => new Date(session.scheduledAt).getTime() > Date.now())
+    const scheduledSession = nextScheduledSession || scheduled[scheduled.length - 1]
+    if (role === 'patient') {
+      notify('Your therapist will start the session. You can join once it begins.', 'alert')
+      return
+    }
     setPatients((prev) => prev.map((p) => p.id === activePatId ? {
       ...p,
       device: 'connected',
@@ -599,7 +605,7 @@ export function CPMProvider({ children }) {
     L.status = 'running'
     addPatientNotification(patients.find((patient) => patient.id === activePatId), 'Your therapy session has started', 'Your therapist started the CPM session. Open the Session tab to join.', 'session_started')
     notify('Session started · Real-time monitoring active', 'lime')
-  }, [patients, notify, addPatientNotification])
+  }, [patients, role, notify, addPatientNotification])
 
   const pause = useCallback(() => {
     if (live.current.status === 'running') {

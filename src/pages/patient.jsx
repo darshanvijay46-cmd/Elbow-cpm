@@ -72,7 +72,7 @@ export function PatientHome() {
           <Rise><div className="label">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div></Rise>
           <Rise><h1 className="mt-3 font-display text-5xl font-bold leading-[1.02] tracking-tight sm:text-7xl">{greet},<br />{first}.</h1></Rise>
           <Rise><p className="mt-5 max-w-md text-[17px] leading-relaxed text-mute">Your range of motion has improved by <b className="text-ink">{selected.rom.now - selected.rom.start}°</b> since you started. Keep the rhythm going.</p></Rise>
-          <Rise className="mt-7 flex flex-wrap gap-3"><Button size="lg" variant="lime" icon={selected.status === 'In session' ? BellRing : Play} onClick={() => nav('/patient/session')}>{selected.status === 'In session' ? 'Join live session' : 'Start today’s session'}</Button><Button size="lg" variant="ghost" onClick={() => nav('/patient/rehabilitation')}>View my arm <ArrowRight size={18} /></Button></Rise>
+          <Rise className="mt-7 flex flex-wrap gap-3"><Button size="lg" variant="lime" icon={selected.status === 'In session' ? BellRing : Play} onClick={() => nav('/patient/session')}>{selected.status === 'In session' ? 'Join live session' : 'Waiting for therapist'}</Button><Button size="lg" variant="ghost" onClick={() => nav('/patient/rehabilitation')}>View my arm <ArrowRight size={18} /></Button></Rise>
         </Stagger>
       </div>
 
@@ -193,7 +193,7 @@ export function PatientSession() {
           </Card>
           <Card className="p-5">
             <div className="grid grid-cols-2 gap-3">
-              {s === 'idle' && !remoteSession && <Button size="lg" variant="lime" icon={Play} className="col-span-2" onClick={start} disabled={!prefs.deviceOnline}>{prefs.deviceOnline ? 'Start session' : 'Device offline'}</Button>}
+              {s === 'idle' && !remoteSession && <div className="col-span-2 rounded-2xl border border-line bg-bg p-4 text-center text-sm text-mute">Your therapist will start the session when it is ready. You can join from here once it begins.</div>}
               {s === 'running' && <Button size="lg" variant="dark" icon={Pause} onClick={pause}>Pause</Button>}
               {s === 'paused' && <Button size="lg" variant="lime" icon={RotateCw} onClick={resume}>Resume</Button>}
               {(s === 'running' || s === 'paused') && <Button size="lg" variant="ghost" onClick={end}>End session</Button>}
