@@ -4,7 +4,7 @@ import { ThemeProvider } from './lib/theme'
 import { PatientLayout, TherapistLayout, Toasts } from './components/Layouts'
 import Login from './pages/Login'
 import Landing from './pages/Landing'
-import { TherapistDashboard, Patients, DeviceControl, Monitoring, Sessions, Reports, SettingsPage } from './pages/therapist'
+import { TherapistDashboard, Patients, DeviceControl, Monitoring, Sessions, Reports, SettingsPage, TherapistProfile } from './pages/therapist'
 import { PatientHome, PatientRehab, PatientSession, PatientProgress, PatientProfile } from './pages/patient'
 import Billing from './pages/Billing'
 
@@ -25,6 +25,7 @@ export default function App() {
             <Route path="billing" element={<Billing />} />
             <Route path="reports" element={<Reports />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="profile" element={<TherapistProfile />} />
           </Route>
           <Route path="/patient" element={<PatientLayout />}>
             <Route index element={<Navigate to="dashboard" replace />} />

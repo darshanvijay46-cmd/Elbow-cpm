@@ -3,6 +3,7 @@ import { Play, Pause, RotateCw, Square, OctagonAlert, Lock, ChevronLeft } from '
 import ElbowArm3D from './ElbowArm3D'
 import { AnimatedNumber, Avatar, Button, Card, DeviceDot, Slider, StatusBadge, cn, fmtTime } from './ui'
 import { useCPM } from '../lib/store'
+import VoiceCall from './VoiceCall'
 
 export function SessionButtons({ size = 'md', className }) {
   const { snap, start, pause, resume, end, prefs } = useCPM()
@@ -99,6 +100,7 @@ export default function Cockpit({ patient, onBack }) {
   return (
     <motion.div initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
       {onBack && <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-mute hover:text-ink transition-colors"><ChevronLeft size={16} /> All patients</button>}
+      {patient.status === 'In session' && patient.sessionStartedAt && <VoiceCall roomId={`${patient.id}:${patient.sessionStartedAt}`} role="therapist" patientName={patient.name} />}
       <div className="relative lg:h-[calc(100vh-210px)] lg:min-h-[640px]">
         <Card className="relative overflow-hidden rounded-4xl h-[460px] sm:h-[560px] lg:h-full">
           <div className="absolute inset-0 lg:right-[390px]"><ElbowArm3D className="absolute inset-0" /></div>

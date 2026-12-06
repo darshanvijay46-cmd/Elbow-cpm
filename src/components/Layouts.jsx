@@ -70,7 +70,7 @@ export function Toasts() {
 /* ------------------------------ Therapist ------------------------------ */
 const NAV = [
   ['Overview', '/therapist/dashboard', Gauge], ['Patients', '/therapist/patients', Users], ['Device Control', '/therapist/device-control', Cpu],
-  ['Live Monitoring', '/therapist/monitoring', Activity], ['Sessions', '/therapist/sessions', Play], ['Billing', '/therapist/billing', CreditCard], ['Reports', '/therapist/reports', FileText], ['Settings', '/therapist/settings', Settings]
+  ['Live Monitoring', '/therapist/monitoring', Activity], ['Sessions', '/therapist/sessions', Play], ['Billing', '/therapist/billing', CreditCard], ['Reports', '/therapist/reports', FileText], ['Profile', '/therapist/profile', User], ['Settings', '/therapist/settings', Settings]
 ]
 
 function Pop({ open, children, className }) {
@@ -202,6 +202,7 @@ function TopBar() {
         <Pop open={openP} className="right-0 top-14 w-[240px] p-2">
           <div className="px-3 py-2 text-xs font-medium text-slate-500 border-b border-slate-100">{currentDoctor?.clinic || 'Clinic'}</div>
           <div className="mt-1">
+            <button onClick={() => nav('/therapist/profile')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"><User size={15} /> Therapist profile</button>
             <button onClick={() => nav('/therapist/settings')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"><Settings size={15} /> Clinic Settings & Doctors</button>
             <button onClick={() => nav('/patient/dashboard')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors"><User size={15} /> View as patient</button>
             <button onClick={() => nav('/login')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-alert hover:bg-red-50 transition-colors"><LogOut size={15} /> Sign out</button>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -140,7 +140,7 @@ export function TherapistDashboard() {
 
 /* ------------------------------- Patients ------------------------------ */
 export function Patients() {
-  const { patients, query, selectedId, selectPatient, addPatient, doctors, currentDoctorId, schedulePatientSession, alertPatientSession } = useCPM()
+  const { patients, query, selectedId, selectPatient, addPatient, assignPatientDoctor, doctors, currentDoctorId, schedulePatientSession, alertPatientSession, referPatientSession } = useCPM()
   const [filter, setFilter] = useState('All')
   const [opened, setOpened] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -163,6 +163,7 @@ export function Patients() {
   const [scheduleFor, setScheduleFor] = useState('')
   const [scheduleAt, setScheduleAt] = useState('')
   const [schedulePlan, setSchedulePlan] = useState('CPM therapy session')
+  const [coverDoctor, setCoverDoctor] = useState({})
 
   const submitSchedule = (event, patientId) => {
     event.preventDefault()
@@ -298,11 +299,18 @@ export function Patients() {
                         </button>
                       </div>
                     </div>
+                    <div className="col-span-full flex flex-wrap items-center gap-3 border-t border-line pt-3" onClick={(event) => event.stopPropagation()}>
+                      <label htmlFor={`assigned-doctor-${p.id}`} className="label">Assigned physiotherapist</label>
+                      <select id={`assigned-doctor-${p.id}`} aria-label={`Assigned physiotherapist for ${p.name}`} value={doctors.some((doctor) => doctor.id === p.assignedDoctorId) ? p.assignedDoctorId : ''} onChange={(event) => assignPatientDoctor(p.id, event.target.value)} className="h-9 min-w-52 rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-volt" disabled={doctors.length === 0}>
+                        {doctors.length === 0 ? <option value="">No doctors registered</option> : <><option value="" disabled>Select a doctor</option>{doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</>}
+                      </select>
+                      {doctors.find((doctor) => doctor.id === p.assignedDoctorId) && <span className="inline-flex items-center gap-1 text-xs font-semibold text-lime-dark"><CheckCircle size={15} /> {doctors.find((doctor) => doctor.id === p.assignedDoctorId).name} assigned</span>}
+                    </div>
                     <div className="col-span-full mt-4 border-t border-line pt-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="label">Upcoming session</div>
-                          {p.scheduledSessions?.filter((session) => session.status === 'Scheduled').length ? p.scheduledSessions.filter((session) => session.status === 'Scheduled').slice(0, 2).map((session) => <div key={session.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">{new Date(session.scheduledAt).toLocaleString()}</span><span className="text-mute">· {session.plan}</span><button type="button" onClick={() => alertPatientSession(p.id, session.id)} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"><BellRing size={13}/> Send reminder</button></div>) : <div className="mt-1 text-sm text-mute">Nothing scheduled</div>}
+                          {p.scheduledSessions?.filter((session) => session.status === 'Scheduled').length ? p.scheduledSessions.filter((session) => session.status === 'Scheduled').slice(0, 2).map((session) => <div key={session.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">{new Date(session.scheduledAt).toLocaleString()}</span><span className="text-mute">· {session.plan}</span><button type="button" onClick={() => alertPatientSession(p.id, session.id)} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"><BellRing size={13}/> Send reminder</button>{p.assignedDoctorId === currentDoctorId && doctors.length > 1 && <><select aria-label={`Covering doctor for ${p.name}`} value={coverDoctor[session.id] || session.coveringDoctorId || ''} onChange={(event) => setCoverDoctor((items) => ({ ...items, [session.id]: event.target.value }))} className="h-8 rounded-lg border border-line bg-white px-2 text-xs"><option value="">Refer this session…</option>{doctors.filter((doctor) => doctor.id !== currentDoctorId).map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select>{coverDoctor[session.id] && <button type="button" onClick={() => referPatientSession(p.id, session.id, coverDoctor[session.id])} className="rounded-full bg-lime/30 px-3 py-1 text-xs font-bold">Assign day coverage</button>}</>}</div>) : <div className="mt-1 text-sm text-mute">Nothing scheduled</div>}
                         </div>
                         <Button size="sm" variant="ghost" icon={CalendarPlus} onClick={() => { setScheduleFor(scheduleFor === p.id ? '' : p.id); setSchedulePlan('CPM therapy session') }}>Schedule session</Button>
                       </div>
@@ -732,6 +740,7 @@ export function SettingsPage() {
   const [docRole, setDocRole] = useState('')
   const [docClinic, setDocClinic] = useState('')
   const [docEmail, setDocEmail] = useState('')
+  const [docPhone, setDocPhone] = useState('')
 
   const handleAddDoctor = (e) => {
     e.preventDefault()
@@ -740,7 +749,8 @@ export function SettingsPage() {
       name: docName.trim(),
       role: docRole.trim() || 'Consultant Physiotherapist',
       clinic: docClinic.trim() || 'Rehabilitation Clinic',
-      email: docEmail.trim()
+      email: docEmail.trim(),
+      phone: docPhone.trim()
     })
     setCurrentDoctorId(newDoc.id)
     setShowDocModal(false)
@@ -748,6 +758,7 @@ export function SettingsPage() {
     setDocRole('')
     setDocClinic('')
     setDocEmail('')
+    setDocPhone('')
     notify(`Doctor ${newDoc.name} added to clinical staff`, 'lime')
   }
 
@@ -863,6 +874,10 @@ export function SettingsPage() {
                   <label className="label block mb-1">Gmail / email address *</label>
                   <input type="email" required value={docEmail} onChange={(e) => setDocEmail(e.target.value)} placeholder="doctor@gmail.com" className="h-10 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-volt" />
                 </div>
+                <div>
+                  <label className="label block mb-1">Phone number</label>
+                  <input type="tel" value={docPhone} onChange={(e) => setDocPhone(e.target.value)} placeholder="+91 98000 00000" className="h-10 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-volt" />
+                </div>
                 <div className="flex justify-end gap-3 pt-3">
                   <Button type="button" variant="ghost" onClick={() => setShowDocModal(false)}>Cancel</Button>
                   <Button type="submit" variant="dark">Save doctor</Button>
@@ -874,4 +889,21 @@ export function SettingsPage() {
       </AnimatePresence>
     </div>
   )
+}
+
+export function TherapistProfile() {
+  const { currentDoctor, updateDoctor, notify } = useCPM()
+  const [form, setForm] = useState(currentDoctor || null)
+  const profile = form || currentDoctor || {}
+  useEffect(() => {
+    setForm(currentDoctor ? { ...currentDoctor } : null)
+  }, [currentDoctor?.id])
+  const save = (event) => {
+    event.preventDefault()
+    if (!currentDoctor) return
+    updateDoctor(currentDoctor.id, { name: profile.name.trim(), short: profile.short.trim(), role: profile.role.trim(), clinic: profile.clinic.trim(), email: profile.email.trim().toLowerCase(), phone: profile.phone.trim() })
+    notify('Therapist profile saved.', 'lime')
+  }
+  if (!currentDoctor) return <Card className="p-8 text-center text-mute">Create or select a therapist account to manage its profile.</Card>
+  return <div className="max-w-2xl"><div className="label">Your account</div><h1 className="mt-2 font-display text-4xl font-bold">Therapist profile</h1><p className="mt-2 text-mute">Manage the details shown to patients and clinic staff.</p><Card className="mt-6 p-6"><form onSubmit={save} className="grid gap-4 sm:grid-cols-2">{[['name','Full name'],['short','Display name'],['role','Professional title'],['clinic','Clinic'],['email','Email'],['phone','Phone']].map(([key,label]) => <label key={key} className="label">{label}<input required={key === 'name' || key === 'email'} type={key === 'email' ? 'email' : 'text'} value={profile[key] || ''} onChange={(event) => setForm((value) => ({ ...value, [key]: event.target.value }))} className="mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-medium normal-case tracking-normal" /></label>)}<div className="sm:col-span-2"><Button type="submit" variant="dark">Save profile</Button></div></form></Card></div>
 }

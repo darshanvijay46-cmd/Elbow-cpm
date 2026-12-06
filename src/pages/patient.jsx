@@ -8,6 +8,7 @@ import { useTheme } from '../lib/theme'
 import { useScrollFx } from '../lib/fx'
 import ElbowArm3D from '../components/ElbowArm3D'
 import AngleDial from '../components/AngleDial'
+import VoiceCall from '../components/VoiceCall'
 import { AnimatedNumber, Avatar, Button, Card, DeviceDot, Float, Ring, Rise, Stagger, StatusBadge, Tabs, cn, fmtTime } from '../components/ui'
 import { DEVICE } from '../lib/data'
 import { AnimatePresence } from 'motion/react'
@@ -50,8 +51,8 @@ export function PatientHome() {
   const first = selected.name.split(' ')[0]
   const todayDone = log.filter((session) => session.patientId === selected.id && session.createdAt && new Date(session.createdAt).toDateString() === new Date().toDateString()).length
   const upcomingSession = (selected.scheduledSessions || [])
-    .filter((session) => session.status === 'Scheduled' && new Date(session.scheduledAt).getTime() > Date.now())
-    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0]
+    .filter((session) => session.status === 'Scheduled' && Number.isFinite(new Date(session.scheduledAt).getTime()) && new Date(session.scheduledAt).getTime() > Date.now())
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0] || null
   if (!selectedId) {
     return (
       <div className="mx-auto flex min-h-[55vh] max-w-[720px] items-center justify-center">
@@ -90,8 +91,8 @@ export function PatientHome() {
           <Rise>
             <Card className="flex items-center gap-5 p-6">
               <div className="grid h-14 w-14 place-items-center rounded-2xl bg-lime"><CalendarClock size={24} /></div>
-              <div className="flex-1"><div className="label">Next scheduled session</div><div className="font-display text-xl font-bold">{upcomingSession ? new Date(upcomingSession.scheduledAt).toLocaleString() : selected.next}</div><div className="text-sm text-mute">{upcomingSession?.plan || `${settings.duration} min · ${settings.min}°–${settings.max}° · ${settings.freq} cpm`}</div></div>
-              <StatusBadge status={snap.status === 'running' ? 'In session' : 'Scheduled'} />
+              <div className="flex-1"><div className="label">Next scheduled session</div><div className="font-display text-xl font-bold">{upcomingSession ? new Date(upcomingSession.scheduledAt).toLocaleString() : 'No upcoming session'}</div><div className="text-sm text-mute">{upcomingSession?.plan || 'Your therapist will notify you when a session is scheduled.'}</div></div>
+              <StatusBadge status={snap.status === 'running' ? 'In session' : upcomingSession ? 'Scheduled' : 'Not scheduled'} />
             </Card>
           </Rise>
           <div className="grid grid-cols-2 gap-4">
@@ -159,7 +160,7 @@ export function PatientRehab() {
 
 /* ----------------------------- Active session -------------------------- */
 export function PatientSession() {
-  const { selected, snap, settings, start, pause, resume, end, estop, resetEstop, prefs, motor, joinPatientSession } = useCPM()
+  const { selected, snap, settings, pause, resume, end, estop, resetEstop, motor, joinPatientSession } = useCPM()
   const s = snap.status
   const remoteSession = selected.status === 'In session' && s === 'idle'
   const total = settings.duration * 60
@@ -171,6 +172,7 @@ export function PatientSession() {
         <Rise><div className="label">Active session</div><h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">{s === 'running' ? 'Relax. The motor is moving your arm.' : s === 'paused' ? 'Session paused.' : locked ? 'Emergency stop engaged.' : 'Ready when you are.'}</h1></Rise>
       </Stagger>
       {remoteSession && <Card className="mt-5 flex flex-wrap items-center justify-between gap-3 border-lime/40 bg-lime/10 p-4" role="status"><div><div className="font-display font-bold">Your therapist has started a session</div><div className="text-sm text-mute">Join to open your session view. The device remains under therapist control.</div></div><Button variant="lime" icon={Play} onClick={() => joinPatientSession(selected.id)} disabled={Boolean(selected.sessionJoinedAt)}>{selected.sessionJoinedAt ? 'Session joined' : 'Join session'}</Button></Card>}
+      {selected.status === 'In session' && selected.sessionJoinedAt && selected.sessionStartedAt && <div className="mt-5"><VoiceCall roomId={`${selected.id}:${selected.sessionStartedAt}`} role="patient" patientName={selected.name} /></div>}
       <div className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card className="flex flex-col items-center justify-center p-6 sm:p-10">
           <Ring value={progress} size={320} stroke={16} color={locked ? '#F04444' : '#C6F550'} duration={0.35}>
@@ -269,13 +271,15 @@ export function PatientProgress() {
 
 /* -------------------------------- Profile ------------------------------ */
 export function PatientProfile() {
-  const { selected, settings, recordPatientPayment, doctors, assignPatientDoctor } = useCPM()
+  const { selected, settings, recordPatientPayment, doctors } = useCPM()
   const { theme, setTheme, isDark, toggleTheme } = useTheme()
   const nav = useNavigate()
   const [showPayModal, setShowPayModal] = useState(false)
   const [payAmount, setPayAmount] = useState('2500')
   const [payMethod, setPayMethod] = useState('UPI')
   const [paySuccess, setPaySuccess] = useState(false)
+  const [bank, setBank] = useState('')
+  const [showCallDetails, setShowCallDetails] = useState(false)
 
   const fees = selected.fees || { total: 0, paid: 0, plan: 'Therapy Plan', payments: [] }
   const assignedDoctor = doctors.find((doctor) => doctor.id === selected.assignedDoctorId) || null
@@ -417,15 +421,36 @@ export function PatientProfile() {
 
                   {payMethod === 'UPI' && (
                     <div className="rounded-2xl border border-line bg-bg p-4 flex items-center gap-3">
-                      <div className="grid h-12 w-12 place-items-center rounded-xl bg-white border border-line shadow-2xs">
-                        <QrCode size={24} className="text-slate-800" />
+                      <div className="grid h-28 w-28 shrink-0 place-items-center rounded-xl bg-white border border-line p-2 shadow-2xs" aria-label="Sample UPI QR code">
+                        <svg viewBox="0 0 21 21" className="h-full w-full" role="img" aria-label="Decorative sample QR code">
+                          <rect width="21" height="21" fill="white" />
+                          {Array.from({ length: 21 * 21 }, (_, index) => {
+                            const x = index % 21, y = Math.floor(index / 21)
+                            const finder = [[0,0],[14,0],[0,14]].some(([ox,oy]) => x >= ox && x < ox + 7 && y >= oy && y < oy + 7)
+                            const inFinder = (ox,oy) => x >= ox && x < ox + 7 && y >= oy && y < oy + 7
+                            const eye = [[0,0],[14,0],[0,14]].find(([ox,oy]) => inFinder(ox,oy))
+                            const eyePixel = eye && (x === eye[0] || x === eye[0]+6 || y === eye[1] || y === eye[1]+6 || (x >= eye[0]+2 && x <= eye[0]+4 && y >= eye[1]+2 && y <= eye[1]+4))
+                            const dark = finder ? eyePixel : ((x * 17 + y * 31 + x * y * 7) % 11 < 5)
+                            return dark ? <rect key={index} x={x} y={y} width="1" height="1" fill="#111827" /> : null
+                          })}
+                        </svg>
                       </div>
                       <div className="text-xs">
-                        <div className="font-bold">Scan with any UPI App</div>
-                        <div className="text-mute">GPay, PhonePe, Paytm, BHIM</div>
+                        <div className="font-bold">Sample QR preview</div>
+                        <div className="text-mute">Demo only · no real payment is initiated</div>
                       </div>
                     </div>
                   )}
+
+                  {payMethod === 'Card' && <div className="grid gap-3 rounded-2xl border border-line bg-bg p-4 sm:grid-cols-2">
+                    <label className="label sm:col-span-2">Card number<input required inputMode="numeric" autoComplete="cc-number" minLength={12} maxLength={19} placeholder="1234 5678 9012 3456" className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm" /></label>
+                    <label className="label sm:col-span-2">Name on card<input required autoComplete="cc-name" placeholder="Cardholder name" className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm" /></label>
+                    <label className="label">Expiry<input required autoComplete="cc-exp" placeholder="MM/YY" pattern="(0[1-9]|1[0-2])/[0-9]{2}" className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm" /></label>
+                    <label className="label">CVV<input required type="password" inputMode="numeric" autoComplete="cc-csc" minLength={3} maxLength={4} placeholder="•••" className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-sm" /></label>
+                    <p className="text-[11px] text-mute sm:col-span-2">Demo checkout: card details are not stored or sent anywhere.</p>
+                  </div>}
+
+                  {payMethod === 'NetBanking' && <label className="label block rounded-2xl border border-line bg-bg p-4">Choose your bank<select required value={bank} onChange={(event) => setBank(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm"><option value="">Select a bank</option>{['State Bank of India','HDFC Bank','ICICI Bank','Axis Bank','Kotak Mahindra Bank','Other bank'].map((item) => <option key={item}>{item}</option>)}</select><span className="mt-2 block text-[11px] text-mute">Demo checkout: no bank login or transfer is initiated.</span></label>}
 
                   <div className="flex justify-end gap-3 pt-3">
                     <Button type="button" variant="ghost" onClick={() => setShowPayModal(false)}>Cancel</Button>
@@ -468,21 +493,29 @@ export function PatientProfile() {
         <Card className="p-6"><div className="label mb-2">Personal details</div>{rows([['Email', selected.email || 'Not provided'], ['Age', selected.age ? `${selected.age} years` : 'Not provided'], ['Phone', selected.phone || 'Not provided'], ['Programme start', selected.since || 'Not recorded'], ['Condition', selected.condition.split(' — ')[0]]])}</Card>
         <Card className="p-6">
           <div className="label mb-1">Assigned physiotherapist</div>
-          <p className="mb-4 text-xs text-mute">Choose a doctor by the email used for their account.</p>
-          {doctors.length ? <div className="max-h-64 space-y-2 overflow-y-auto">
-            {doctors.map((doctor) => <button key={doctor.id} type="button" onClick={() => assignPatientDoctor(selected.id, doctor.id)} aria-pressed={assignedDoctor?.id === doctor.id} className={cn('flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors', assignedDoctor?.id === doctor.id ? 'border-lime bg-lime/10' : 'border-line hover:border-ink')}>
-              <Avatar name={doctor.name} tone={3} size={40} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{doctor.name}</span><span className="block truncate text-xs text-mute">{doctor.role} · {doctor.clinic}</span><span className="block truncate text-xs text-mute">{doctor.email}</span></span>
-              {assignedDoctor?.id === doctor.id && <CheckCircle size={17} className="shrink-0 text-lime-dark" />}
-            </button>)}
-          </div> : <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-mute">No doctors are registered yet.</div>}
+          <p className="mb-4 text-xs text-mute">Your therapist has assigned this physiotherapist to your care.</p>
+          {assignedDoctor ? <div className="flex items-center gap-3 rounded-2xl border border-lime bg-lime/10 p-3">
+            <Avatar name={assignedDoctor.name} tone={3} size={40} />
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{assignedDoctor.name}</div><div className="truncate text-xs text-mute">{assignedDoctor.role} · {assignedDoctor.clinic}</div><div className="truncate text-xs text-mute">{assignedDoctor.email || 'Email not provided'}</div>{assignedDoctor.phone && <div className="truncate text-xs text-mute">{assignedDoctor.phone}</div>}</div>
+            <CheckCircle size={17} className="shrink-0 text-lime-dark" />
+          </div> : <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-mute">Your therapist has not assigned a physiotherapist yet.</div>}
           <div className="mt-5 grid gap-2">
-            <Button variant="ghost" size="sm" icon={Mail} disabled={!assignedDoctor?.email} onClick={() => window.open(`mailto:${assignedDoctor.email}`)}>Email assigned doctor</Button>
-            <Button variant="ghost" size="sm" icon={Phone} disabled={!assignedDoctor?.phone} onClick={() => window.open(`tel:${assignedDoctor.phone}`)}>Call assigned doctor</Button>
+            <a href={assignedDoctor?.email ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(assignedDoctor.email)}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!assignedDoctor?.email} className={cn('inline-flex h-9 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/80 px-4 text-[13px] font-semibold text-ink shadow-sm transition-colors hover:border-slate-900/40 hover:bg-white', !assignedDoctor?.email && 'pointer-events-none opacity-35')}><Mail size={16} />Email assigned doctor in Gmail</a>
+            <Button variant="ghost" size="sm" icon={Phone} disabled={!assignedDoctor} onClick={() => setShowCallDetails(true)}>Call assigned doctor</Button>
           </div>
         </Card>
         <Card className="p-6"><div className="label mb-2">Device</div>{rows([['Model', DEVICE.model], ['Device ID', DEVICE.id], ['Firmware', DEVICE.firmware], ['Battery', DEVICE.battery + '%'], ['Calibrated', DEVICE.calibrated]])}</Card>
       </div>
+      <AnimatePresence>
+        {showCallDetails && assignedDoctor && <motion.div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCallDetails(false) }}>
+          <motion.div role="dialog" aria-modal="true" aria-labelledby="therapist-call-title" className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl" initial={{ y: 12, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.98 }}>
+            <div className="label">Assigned physiotherapist</div>
+            <h2 id="therapist-call-title" className="mt-1 font-display text-xl font-bold">Call {assignedDoctor.name}</h2>
+            {assignedDoctor.phone ? <><a href={`tel:${assignedDoctor.phone.replace(/[^\d+]/g, '')}`} className="mt-4 block rounded-2xl border border-line bg-bg p-4 text-center font-display text-2xl font-bold tracking-wide">{assignedDoctor.phone}</a><a href={`tel:${assignedDoctor.phone.replace(/[^\d+]/g, '')}`} className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white"><Phone size={16} />Call now</a></> : <p className="mt-4 rounded-2xl border border-line bg-bg p-4 text-sm text-mute">A phone number hasn’t been added to this therapist’s profile yet.</p>}
+            <Button className="mt-3 w-full" variant="ghost" onClick={() => setShowCallDetails(false)}>Close</Button>
+          </motion.div>
+        </motion.div>}
+      </AnimatePresence>
       <Card className="mt-4 p-6">
         <div className="flex items-center justify-between"><div className="label">Prescription (read-only)</div><span className="inline-flex items-center gap-1 text-xs font-semibold text-mute"><Lock size={12} /> Set by your physiotherapist</span></div>
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">{[['Min', settings.min + '°'], ['Max', settings.max + '°'], ['Frequency', settings.freq + ' cpm'], ['Duration', settings.duration + ' min']].map(([a, b]) => <div key={a} className="rounded-2xl bg-bg p-4"><div className="label">{a}</div><div className="mt-1 font-display text-2xl font-bold">{b}</div></div>)}</div>

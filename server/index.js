@@ -9,6 +9,8 @@ const dataFile = path.join(dataDir, 'records.json')
 const emptyState = () => ({ doctors: [], patients: [], sessions: [], notifications: [], readNotifIds: [] })
 let revision = 0
 let writeQueue = Promise.resolve()
+let voiceSignalId = 0
+const voiceRooms = new Map()
 
 async function readState() {
   try {
@@ -32,11 +34,42 @@ const server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', requestOrigin)
     res.setHeader('Vary', 'Origin')
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   if (req.method === 'OPTIONS') { res.writeHead(204).end(); return }
   if (req.url === '/api/health' && req.method === 'GET') {
     res.writeHead(200).end(JSON.stringify({ ok: true }))
+    return
+  }
+  const voiceRoom = req.url.match(/^\/api\/voice\/([^/?]+)(?:\?([^#]*))?$/)
+  if (voiceRoom && req.method === 'GET') {
+    const params = new URLSearchParams(voiceRoom[2] || '')
+    const recipient = params.get('for')
+    const after = Number(params.get('after')) || 0
+    if (!['patient', 'therapist'].includes(recipient)) { res.writeHead(400).end(JSON.stringify({ error: 'Invalid participant.' })); return }
+    const messages = (voiceRooms.get(decodeURIComponent(voiceRoom[1])) || []).filter((item) => item.to === recipient && item.id > after)
+    res.writeHead(200).end(JSON.stringify({ messages }))
+    return
+  }
+  if (voiceRoom && req.method === 'POST') {
+    try {
+      let body = ''
+      for await (const chunk of req) body += chunk
+      if (body.length > 100_000) { res.writeHead(413).end(JSON.stringify({ error: 'Signal too large.' })); return }
+      const { from, signal } = JSON.parse(body)
+      if (!['patient', 'therapist'].includes(from) || !signal || !['offer', 'answer', 'candidate', 'hangup'].includes(signal.type)) {
+        res.writeHead(400).end(JSON.stringify({ error: 'Invalid voice signal.' })); return
+      }
+      const roomId = decodeURIComponent(voiceRoom[1])
+      const room = voiceRooms.get(roomId) || []
+      const message = { id: ++voiceSignalId, from, to: from === 'patient' ? 'therapist' : 'patient', signal, at: Date.now() }
+      const live = room.filter((item) => item.at > Date.now() - 30 * 60_000)
+      live.push(message)
+      voiceRooms.set(roomId, live)
+      res.writeHead(200).end(JSON.stringify({ ok: true, id: message.id }))
+    } catch {
+      res.writeHead(400).end(JSON.stringify({ error: 'Invalid voice signal.' }))
+    }
     return
   }
   if (req.url === '/api/state' && req.method === 'GET') {

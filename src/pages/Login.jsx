@@ -44,6 +44,7 @@ export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false)
   const [doctorName, setDoctorName] = useState('')
   const [clinicName, setClinicName] = useState('')
+  const [doctorPhone, setDoctorPhone] = useState('')
   const [angle, setAngle] = useState(35)
   const emailRef = useRef(null)
 
@@ -109,7 +110,7 @@ export default function Login() {
     }
     setLoading(true)
     try {
-      await registerDoctor({ name: doctorName, email, clinic: clinicName })
+      await registerDoctor({ name: doctorName, email, clinic: clinicName, phone: doctorPhone })
       setError('')
       window.setTimeout(() => navigate('/therapist/dashboard'), reduced ? 0 : 350)
     } catch (registrationError) {
@@ -290,6 +291,9 @@ export default function Login() {
 
               <label htmlFor="clinic-name">Clinic name <span className="text-slate-500">(optional)</span></label>
               <input id="clinic-name" name="clinic" value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="Rehabilitation Center" />
+
+              <label htmlFor="doctor-phone">Phone number <span className="text-slate-500">(optional)</span></label>
+              <input id="doctor-phone" name="phone" type="tel" autoComplete="tel" value={doctorPhone} onChange={(e) => setDoctorPhone(e.target.value)} placeholder="+91 98000 00000" />
 
               <p className="text-xs text-slate-500">Account access currently uses email only. Password/PIN verification is not implemented yet.</p>
 

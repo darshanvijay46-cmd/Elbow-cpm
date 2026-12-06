@@ -63,7 +63,8 @@ export function CPMProvider({ children }) {
       short: 'Dr. ' + newDoc.name.trim().replace(/^Dr\.\s*/i, '').split(' ')[0],
       role: 'Physiotherapist',
       clinic: newDoc.clinic.trim() || 'Rehabilitation Center',
-      email
+      email,
+      phone: newDoc.phone?.trim() || ''
     }
     await saveBackendState({ ...state, doctors: [...doctors, doctor] })
 
@@ -71,8 +72,10 @@ export function CPMProvider({ children }) {
     setDoctors(Array.isArray(savedState.doctors) ? savedState.doctors : [])
     setCurrentDoctorId(doctor.id)
     setRole('therapist')
-    setPatients(Array.isArray(savedState.patients) ? savedState.patients : [])
-    setSelectedId(savedState.patients?.[0]?.id || '')
+    const savedDoctors = Array.isArray(savedState.doctors) ? savedState.doctors : []
+    const savedPatients = (Array.isArray(savedState.patients) ? savedState.patients : []).map((patient) => patient.assignedDoctorId || !savedDoctors[0]?.id ? patient : { ...patient, assignedDoctorId: savedDoctors[0].id })
+    setPatients(savedPatients)
+    setSelectedId(savedPatients[0]?.id || '')
     setLog(Array.isArray(savedState.sessions) ? savedState.sessions : [])
     setNotifications(Array.isArray(savedState.notifications) ? savedState.notifications : [])
     setReadNotifIds(Array.isArray(savedState.readNotifIds) ? savedState.readNotifIds : [])
@@ -118,7 +121,7 @@ export function CPMProvider({ children }) {
         const revision = Number(state.revision) || 0
         if (revision === backendRevision.current) return
         const nextDoctors = Array.isArray(state.doctors) ? state.doctors : []
-        const nextPatients = Array.isArray(state.patients) ? state.patients : []
+        const nextPatients = (Array.isArray(state.patients) ? state.patients : []).map((patient) => patient.assignedDoctorId || !nextDoctors[0]?.id ? patient : { ...patient, assignedDoctorId: nextDoctors[0].id })
         setDoctors(nextDoctors)
         setCurrentDoctorId((current) => nextDoctors.some((d) => d.id === current) ? current : (nextDoctors[0]?.id || ''))
         setPatients(nextPatients)
@@ -206,9 +209,12 @@ export function CPMProvider({ children }) {
       status: 'Scheduled',
       createdAt: new Date().toISOString()
     }
-    setPatients((rows) => rows.map((row) => row.id === patientId
-      ? { ...row, status: row.status === 'In session' ? row.status : 'Scheduled', scheduledSessions: [item, ...(row.scheduledSessions || [])], next: new Date(item.scheduledAt).toLocaleString() }
-      : row))
+    setPatients((rows) => rows.map((row) => {
+      if (row.id !== patientId) return row
+      const scheduledSessions = [item, ...(row.scheduledSessions || [])]
+      const next = scheduledSessions.filter((session) => session.status === 'Scheduled' && new Date(session.scheduledAt).getTime() > Date.now()).sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0]
+      return { ...row, status: row.status === 'In session' ? row.status : 'Scheduled', scheduledSessions, next: next ? new Date(next.scheduledAt).toLocaleString() : 'Not scheduled' }
+    }))
     addPatientNotification(patient, 'A therapy session was scheduled', `${item.plan} · ${new Date(item.scheduledAt).toLocaleString()}`, 'session_scheduled')
     notify(`Session scheduled for ${patient.name}.`, 'lime')
     return true
@@ -517,6 +523,21 @@ export function CPMProvider({ children }) {
     setPatients((prev) => prev.map((patient) => patient.id === patientId ? { ...patient, assignedDoctorId: doctorId } : patient))
   }, [])
 
+  const referPatientSession = useCallback((patientId, sessionId, doctorId) => {
+    const sessionDate = (patients.find((patient) => patient.id === patientId)?.scheduledSessions || []).find((session) => session.id === sessionId)?.scheduledAt
+    if (!sessionDate || !doctorId || doctorId === currentDoctorId) return false
+    setPatients((prev) => prev.map((patient) => patient.id !== patientId ? patient : {
+      ...patient,
+      scheduledSessions: (patient.scheduledSessions || []).map((session) => session.id === sessionId ? { ...session, coveringDoctorId: doctorId } : session)
+    }))
+    notify('Session coverage assigned for that day.', 'lime')
+    return true
+  }, [patients, currentDoctorId, notify])
+
+  const updateDoctor = useCallback((doctorId, changes) => {
+    setDoctors((prev) => prev.map((doctor) => doctor.id === doctorId ? { ...doctor, ...changes } : doctor))
+  }, [])
+
   const loginWithEmail = useCallback(async (nextRole, email) => {
     const state = await loadBackendState()
     const normalizedEmail = email.trim().toLowerCase()
@@ -524,7 +545,7 @@ export function CPMProvider({ children }) {
     const account = accounts.find((person) => person.email?.trim().toLowerCase() === normalizedEmail)
     if (!account) return false
     const nextDoctors = Array.isArray(state.doctors) ? state.doctors : []
-    const nextPatients = Array.isArray(state.patients) ? state.patients : []
+    const nextPatients = (Array.isArray(state.patients) ? state.patients : []).map((patient) => patient.assignedDoctorId || !nextDoctors[0]?.id ? patient : { ...patient, assignedDoctorId: nextDoctors[0].id })
     setRole(nextRole)
     setDoctors(nextDoctors)
     setCurrentDoctorId(nextRole === 'therapist' ? account.id : (nextDoctors[0]?.id || ''))
@@ -593,6 +614,7 @@ export function CPMProvider({ children }) {
       ...p,
       device: 'connected',
       status: 'In session',
+      sessionStartedAt: new Date().toISOString(),
       sessionJoinedAt: null,
       scheduledSessions: (p.scheduledSessions || []).map((session) => session.id === scheduledSession?.id ? { ...session, status: 'In session' } : session)
     } : p))
@@ -657,6 +679,19 @@ export function CPMProvider({ children }) {
     fees: { total: 0, paid: 0, currency: '₹', plan: 'None', payments: [] }
   }
 
+  const clinicianPatients = useMemo(() => role !== 'therapist' ? patients : patients.filter((patient) =>
+    patient.assignedDoctorId === currentDoctorId || (patient.scheduledSessions || []).some((session) => {
+      if (session.coveringDoctorId !== currentDoctorId) return false
+      return new Date(session.scheduledAt).toDateString() === new Date().toDateString()
+    })
+  ), [patients, role, currentDoctorId])
+  const clinicianPatientIds = useMemo(() => new Set(clinicianPatients.map((patient) => patient.id)), [clinicianPatients])
+  const clinicianLog = role === 'therapist' ? log.filter((entry) => clinicianPatientIds.has(entry.patientId)) : log
+  const clinicianNotifications = role === 'therapist' ? notifications.filter((item) => !item.patientId || clinicianPatientIds.has(item.patientId)) : notifications
+  const visibleSelected = role === 'therapist'
+    ? (clinicianPatients.find((patient) => patient.id === selectedId) || clinicianPatients[0] || { ...activePat, id: '', name: 'No Patient Assigned', condition: 'No patients are assigned to this therapist' })
+    : activePat
+
   const motor = { idle: 'Standby', running: 'Driving', paused: 'Holding', estop: 'Locked' }[snap.status]
   const isOnline = snap.status === 'running' || connection.connected
   const deviceStatus = !isOnline ? 'Offline' : snap.status === 'estop' ? 'Locked' : 'Connected'
@@ -664,14 +699,14 @@ export function CPMProvider({ children }) {
   const value = {
     role, setRole, loginWithEmail, registerDoctor,
     doctors, currentDoctor, currentDoctorId, setCurrentDoctorId, addDoctor,
-    patients, selected: activePat, selectedId, selectPatient, addPatient, assignPatientDoctor, recordPatientPayment,
-    schedulePatientSession, alertPatientSession, joinPatientSession, createPatientBill,
+    patients: clinicianPatients, selected: visibleSelected, selectedId, selectPatient, addPatient, assignPatientDoctor, recordPatientPayment,
+    schedulePatientSession, alertPatientSession, joinPatientSession, createPatientBill, referPatientSession, updateDoctor,
     query, setQuery,
     settings, updateSetting, canEdit,
     prefs: { ...prefs, deviceOnline: isOnline }, setPref,
-    snap, history, live, log, connection,
+    snap, history, live, log: clinicianLog, connection,
     esp32Status: connection.connected ? connection.sensorStatus : 'DISCONNECTED',
-    notifications, readNotifIds, markNotifRead, markAllNotifsRead,
+    notifications: clinicianNotifications, readNotifIds, markNotifRead, markAllNotifsRead,
     start, pause, resume, end, estop, resetEstop, notify, toasts, motor, deviceStatus
   }
 

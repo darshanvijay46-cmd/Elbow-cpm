@@ -140,6 +140,20 @@ html.dark option {
   background: #111711;
 }
 
+html.dark option:checked {
+  color: #11170b;
+  background: #c6f550;
+}
+
+/* Keep the selected tab label and any icon on a bright, legible pill. */
+html.dark [role="tablist"] > [aria-hidden="true"] {
+  background-color: #c6f550 !important;
+}
+
+html.dark [role="tablist"] [role="tab"][aria-selected="true"] {
+  color: #11170b !important;
+}
+
 html.dark .bg-blue-50,
 html.dark .bg-emerald-50,
 html.dark .bg-sky-50 {
