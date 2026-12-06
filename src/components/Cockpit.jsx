@@ -31,12 +31,12 @@ export function ControlPanel({ className }) {
 
       <div className="grid grid-cols-3 gap-2.5">
         {[
-          ['Current', snap.measured, '°', '#FF7043', 1],
-          ['Target', snap.target, '°', '#C6F550', 1],
-          ['Cycles', snap.cycles, '', '#0F172A', 0]
-        ].map(([l, v, u, c, d]) => (
+          ['Current', snap.measured, '°', 'current', 1],
+          ['Target', snap.target, '°', 'target', 1],
+          ['Cycles', snap.cycles, '', 'cycles', 0]
+        ].map(([l, v, u, tone, d]) => (
           <div key={l} className="rounded-2xl bg-slate-50/80 border border-slate-200/60 p-3.5 shadow-2xs">
-            <div className="flex items-center gap-1.5 label text-[10px]"><span className="h-2 w-2 rounded-full" style={{ background: c, border: c === '#C6F550' ? '1px solid #8DB82E' : 'none' }} />{l}</div>
+            <div className="device-metric-label flex items-center gap-1.5 label text-[10px]"><span aria-hidden="true" className="device-metric-dot" data-tone={tone} />{l}</div>
             <div className="font-display text-[26px] leading-none font-extrabold text-slate-900 mt-2"><AnimatedNumber value={v} decimals={d} duration={0.2} />{u && <span className="text-xs text-slate-400 font-semibold">{u}</span>}</div>
           </div>
         ))}

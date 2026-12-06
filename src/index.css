@@ -22,6 +22,7 @@ html.dark {
 html.dark body {
   background-color: #060806;
   color: #f1f5f9;
+  transition: background-color .35s ease, color .35s ease;
 }
 
 html.dark body::before {
@@ -47,6 +48,9 @@ html.dark .bg-white\/80,
 html.dark .bg-white\/70,
 html.dark .bg-white\/60 {
   background-color: rgba(15, 19, 15, 0.88) !important;
+  background-image: linear-gradient(145deg, rgba(22, 29, 23, .97), rgba(10, 14, 11, .96)) !important;
+  border-color: rgba(198, 245, 80, .13) !important;
+  box-shadow: 0 12px 34px -22px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .035);
 }
 
 html.dark .text-slate-900,
@@ -82,16 +86,31 @@ html.dark .bg-bg {
   background-color: rgba(23, 29, 23, 0.6) !important;
 }
 
+/* Tailwind opacity variants need explicit dark surfaces too; otherwise control
+   metric tiles and the Device/Motor strip stay pale gray in dark mode. */
+html.dark .bg-slate-50\/80 { background-color: rgba(23, 31, 25, .94) !important; }
+html.dark .bg-slate-50\/70 { background-color: rgba(23, 31, 25, .84) !important; }
+html.dark .bg-slate-50\/60 { background-color: rgba(23, 31, 25, .74) !important; }
+html.dark .bg-slate-50\/50 { background-color: rgba(18, 25, 20, .82) !important; }
+html.dark .bg-slate-100\/70 { background-color: rgba(35, 45, 37, .88) !important; }
+html.dark .border-slate-100,
+html.dark .border-slate-50 { border-color: rgba(198, 245, 80, .13) !important; }
+
 html.dark .glass {
-  background: rgba(12, 16, 12, 0.75) !important;
-  border-color: rgba(198, 245, 80, 0.15) !important;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5) !important;
+  background: linear-gradient(145deg, rgba(18, 25, 20, .91), rgba(9, 13, 11, .88)) !important;
+  border-color: rgba(198, 245, 80, 0.18) !important;
+  box-shadow: 0 16px 42px -24px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255,255,255,.04) !important;
 }
 
 html.dark .glass-card {
-  background: rgba(15, 20, 15, 0.85) !important;
-  border-color: rgba(198, 245, 80, 0.15) !important;
+  background: linear-gradient(145deg, rgba(20, 28, 22, .96), rgba(10, 14, 11, .96)) !important;
+  border-color: rgba(198, 245, 80, 0.17) !important;
+  box-shadow: 0 22px 52px -34px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.035);
 }
+
+html.dark .border-line { border-color: rgba(198, 245, 80, .13) !important; }
+html.dark .hover\:border-ink:hover { border-color: rgba(198, 245, 80, .48) !important; }
+html.dark .text-lime-dark { color: #c6f550 !important; }
 
 html.dark .divide-line > * + * {
   border-color: rgba(255, 255, 255, 0.08) !important;
@@ -171,6 +190,13 @@ html.dark .text-gray-500 {
   color: #aab5c1 !important;
 }
 
+/* Keep small utility icons and disabled controls readable on dark surfaces. */
+html.dark .text-slate-400,
+html.dark .text-gray-400 { color: #b6c2cf !important; }
+html.dark .text-slate-300,
+html.dark .text-gray-300 { color: #d3dce6 !important; }
+html.dark button:disabled { opacity: .55 !important; }
+
 html.dark .recharts-cartesian-grid line {
   stroke: #273129;
 }
@@ -185,6 +211,52 @@ html.dark .recharts-default-tooltip {
   border-color: #344034 !important;
 }
 
+.notification-pop {
+  color: #0f172a;
+}
+.notification-heading,
+.notification-item {
+  border-color: #e2e8f0;
+}
+.notification-title { color: #0f172a; }
+.notification-body { color: #475569; }
+.notification-time { color: #64748b; }
+.notification-item[data-read="false"] { background: #f1f5f9; }
+.notification-item[data-read="false"]:hover,
+.notification-item[data-read="true"]:hover { background: #e2e8f0; }
+
+html.dark .notification-pop {
+  color: #f8fafc;
+  background: linear-gradient(145deg, #17221a, #0d130f) !important;
+  border-color: rgba(198, 245, 80, .28) !important;
+  box-shadow: 0 24px 64px -20px rgba(0, 0, 0, .95), 0 0 0 1px rgba(198, 245, 80, .06) !important;
+}
+html.dark .notification-heading,
+html.dark .notification-item { border-color: rgba(198, 245, 80, .12) !important; }
+html.dark .notification-title { color: #f8fafc !important; }
+html.dark .notification-body { color: #cbd5d1 !important; }
+html.dark .notification-time { color: #94a3b8 !important; }
+html.dark .notification-item[data-read="false"] { background: rgba(198, 245, 80, .09) !important; }
+html.dark .notification-item[data-read="false"]:hover,
+html.dark .notification-item[data-read="true"]:hover { background: rgba(198, 245, 80, .15) !important; }
+
+.device-metric-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, .12);
+}
+.device-metric-dot[data-tone="current"] { background: #ff7043; }
+.device-metric-dot[data-tone="target"] { background: #a6cf32; }
+.device-metric-dot[data-tone="cycles"] { background: #438dff; }
+.device-metric-label { color: #475569; }
+html.dark .device-metric-dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, .18), 0 0 12px currentColor; }
+html.dark .device-metric-dot[data-tone="current"] { background: #ff865f; color: rgba(255, 112, 67, .28); }
+html.dark .device-metric-dot[data-tone="target"] { background: #d0fa55; color: rgba(198, 245, 80, .34); }
+html.dark .device-metric-dot[data-tone="cycles"] { background: #78adff; color: rgba(67, 141, 255, .34); }
+html.dark .device-metric-label { color: #cbd5e1 !important; }
 
 html {
   scroll-behavior: smooth;

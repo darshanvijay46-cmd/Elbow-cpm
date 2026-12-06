@@ -6,6 +6,7 @@ import Login from './pages/Login'
 import Landing from './pages/Landing'
 import { TherapistDashboard, Patients, DeviceControl, Monitoring, Sessions, Reports, SettingsPage } from './pages/therapist'
 import { PatientHome, PatientRehab, PatientSession, PatientProgress, PatientProfile } from './pages/patient'
+import Billing from './pages/Billing'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
             <Route path="device-control" element={<DeviceControl />} />
             <Route path="monitoring" element={<Monitoring />} />
             <Route path="sessions" element={<Sessions />} />
+            <Route path="billing" element={<Billing />} />
             <Route path="reports" element={<Reports />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
@@ -31,6 +33,7 @@ export default function App() {
             <Route path="session" element={<PatientSession />} />
             <Route path="progress" element={<PatientProgress />} />
             <Route path="profile" element={<PatientProfile />} />
+            <Route path="billing" element={<Billing />} />
           </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>

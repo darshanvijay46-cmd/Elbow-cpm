@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowUpRight, ChevronRight, Download, Cpu, Users, Radio, Clock, Zap, Wifi, ChevronDown, Moon, Sun, UserPlus, CreditCard, Stethoscope, Plus, CheckCircle, IndianRupee, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Download, Cpu, Users, Radio, Clock, Zap, Wifi, ChevronDown, Moon, Sun, UserPlus, CreditCard, Stethoscope, Plus, CheckCircle, IndianRupee, ShieldCheck, BellRing, CalendarPlus } from 'lucide-react'
 import { useCPM } from '../lib/store'
 import { useTheme } from '../lib/theme'
 import { useScrollFx } from '../lib/fx'
@@ -140,7 +140,7 @@ export function TherapistDashboard() {
 
 /* ------------------------------- Patients ------------------------------ */
 export function Patients() {
-  const { patients, query, selectedId, selectPatient, addPatient, doctors, currentDoctorId } = useCPM()
+  const { patients, query, selectedId, selectPatient, addPatient, doctors, currentDoctorId, schedulePatientSession, alertPatientSession } = useCPM()
   const [filter, setFilter] = useState('All')
   const [opened, setOpened] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -160,6 +160,17 @@ export function Patients() {
   const [newMax, setNewMax] = useState('110')
   const [newFreq, setNewFreq] = useState('5')
   const [newDuration, setNewDuration] = useState('20')
+  const [scheduleFor, setScheduleFor] = useState('')
+  const [scheduleAt, setScheduleAt] = useState('')
+  const [schedulePlan, setSchedulePlan] = useState('CPM therapy session')
+
+  const submitSchedule = (event, patientId) => {
+    event.preventDefault()
+    if (schedulePatientSession(patientId, scheduleAt, schedulePlan)) {
+      setScheduleFor('')
+      setScheduleAt('')
+    }
+  }
 
   const list = useMemo(() => patients.filter((p) => {
     const q = !query || (p.name + p.id + p.condition).toLowerCase().includes(query.toLowerCase())
@@ -286,6 +297,20 @@ export function Patients() {
                           <ChevronRight size={18} />
                         </button>
                       </div>
+                    </div>
+                    <div className="col-span-full mt-4 border-t border-line pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="label">Upcoming session</div>
+                          {p.scheduledSessions?.filter((session) => session.status === 'Scheduled').length ? p.scheduledSessions.filter((session) => session.status === 'Scheduled').slice(0, 2).map((session) => <div key={session.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">{new Date(session.scheduledAt).toLocaleString()}</span><span className="text-mute">· {session.plan}</span><button type="button" onClick={() => alertPatientSession(p.id, session.id)} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"><BellRing size={13}/> Send reminder</button></div>) : <div className="mt-1 text-sm text-mute">Nothing scheduled</div>}
+                        </div>
+                        <Button size="sm" variant="ghost" icon={CalendarPlus} onClick={() => { setScheduleFor(scheduleFor === p.id ? '' : p.id); setSchedulePlan('CPM therapy session') }}>Schedule session</Button>
+                      </div>
+                      {scheduleFor === p.id && <form onSubmit={(event) => submitSchedule(event, p.id)} className="mt-4 grid gap-2 rounded-2xl bg-bg/70 p-3 sm:grid-cols-[1fr_1.1fr_auto]">
+                        <label className="sr-only" htmlFor={`plan-${p.id}`}>Session plan</label><input id={`plan-${p.id}`} required value={schedulePlan} onChange={(event) => setSchedulePlan(event.target.value)} placeholder="Session plan" className="h-10 rounded-xl border border-line bg-white px-3 text-sm"/>
+                        <label className="sr-only" htmlFor={`datetime-${p.id}`}>Session date and time</label><input id={`datetime-${p.id}`} required type="datetime-local" value={scheduleAt} onChange={(event) => setScheduleAt(event.target.value)} className="h-10 rounded-xl border border-line bg-white px-3 text-sm"/>
+                        <Button type="submit" size="sm" variant="dark">Save and notify</Button>
+                      </form>}
                     </div>
                   </motion.div>
                 )

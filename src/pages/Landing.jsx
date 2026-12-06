@@ -1,37 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Activity, ArrowDown, ArrowRight, Check, Cpu, Gauge, Link2, MoveHorizontal, MoveUpRight, Radio, ShieldCheck, SlidersHorizontal, Zap } from 'lucide-react'
-import ElbowArm3D from '../components/ElbowArm3D'
 
 function Brand() { return <span className="launch-brand"><i>EC</i><b>ELBOW <em>CPM</em><small>PRECISION THERAPY</small></b></span> }
 
-gsap.registerPlugin(ScrollTrigger)
-const demo = { current: { angle: 18, target: 18, min: 10, max: 125, status: 'running' } }
-
 export default function Landing() {
-  const page = useRef(null)
   const reduced = useReducedMotion()
-  const [angle, setAngle] = useState(18)
+  const angle = 42
   const [showcaseVisible, setShowcaseVisible] = useState(false)
   const showcaseRef = useRef(null)
   const showcaseVideo = useRef(null)
-
-  useEffect(() => {
-    if (reduced) return
-    let raf
-    const tick = (time) => {
-      const target = Math.round(14 + (Math.sin(time / 2300) + 1) * 53)
-      demo.current.target = target
-      demo.current.angle += (target - demo.current.angle) * 0.08
-      setAngle(Math.round(demo.current.angle))
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [reduced])
 
   useEffect(() => {
     const section = showcaseRef.current
@@ -53,37 +32,22 @@ export default function Landing() {
     return () => video.removeEventListener('canplay', play)
   }, [showcaseVisible])
 
-  useEffect(() => {
-    if (reduced) return
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray('[data-reveal]').forEach((el) => gsap.from(el, {
-        y: 42, opacity: 0, duration: 0.9, ease: 'power3.out',
-        scrollTrigger: { trigger: el, start: 'top 83%' },
-      }))
-      gsap.to('.hero-device', { yPercent: 8, ease: 'none', scrollTrigger: { trigger: '.launch-hero', start: 'top top', end: 'bottom top', scrub: 1 } })
-      gsap.from('.joint-visual', { scale: .88, opacity: 0, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: '.how-section', start: 'top 68%' } })
-    }, page)
-    return () => ctx.revert()
-  }, [reduced])
-
   return (
-    <main ref={page} className="launch-site">
+    <main className="launch-site">
       <header className="launch-header"><Link to="/" aria-label="ELBOW CPM home"><Brand /></Link><nav><a href="#meet-technology">Technology</a><a href="#intelligence">Connected care</a><a href="#portals">Portals</a></nav><Link className="header-portal" to="/login">Access portal <MoveUpRight size={14}/></Link></header>
 
       <section className="launch-hero">
         <div className="hero-ambient"/><div className="hero-ruler" aria-hidden="true"/>
-        <div className="hero-heading"><motion.div className="launch-eyebrow" initial={{ opacity:0,y:12 }} animate={{ opacity:1,y:0 }} transition={{ duration:.7 }}><span/> A NEW STANDARD IN ELBOW REHABILITATION</motion.div><motion.h1 initial={{ opacity:0,y:25 }} animate={{ opacity:1,y:0 }} transition={{ duration:.9,delay:.08 }}>Precision in<br/><em>every movement.</em></motion.h1><motion.p initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:.8,delay:.28 }}>Continuous passive motion, thoughtfully engineered<br className="desktop-break"/> to help bring movement back into reach.</motion.p><motion.div className="hero-actions" initial={{ opacity:0,y:10 }} animate={{ opacity:1,y:0 }} transition={{ duration:.65,delay:.4 }}><a className="button-black" href="#meet-technology">Explore technology <ArrowDown size={15}/></a><a className="button-quiet" href="#portals">Access portal <ArrowRight size={15}/></a></motion.div></div>
-        <div className="hero-device" aria-label="Three dimensional elbow CPM brace flexing through its prescribed range"><ElbowArm3D liveRef={demo} toolbar={false} autoRotate camera={[0.9,2.2,11.4]}/></div>
-        <motion.div className="hero-readout" animate={reduced?{}:{y:[0,-7,0]}} transition={{duration:5,repeat:Infinity,ease:'easeInOut'}}><div><span className="readout-dot"/> RANGE OF MOTION <small>LIVE DEMONSTRATION</small></div><b>{angle}<sup>°</sup></b><div className="readout-rule"><i style={{width:`${angle/1.4}%`}}/></div><span className="readout-foot">CONTROLLED FLEXION / EXTENSION</span></motion.div>
-        <div className="hero-device-id"><span>EC—01</span><i/> REMOTE-CONTROLLED CPM SYSTEM</div><div className="hero-scroll">SCROLL TO EXPLORE <span/></div>
+        <div className="hero-heading"><motion.div className="launch-eyebrow" initial={{ opacity:0,y:12 }} animate={{ opacity:1,y:0 }} transition={{ duration:.7 }}><span/> A NEW STANDARD IN ELBOW REHABILITATION</motion.div><motion.h1 initial={{ opacity:0,y:25 }} animate={{ opacity:1,y:0 }} transition={{ duration:.9,delay:.08 }}>Precision in<br/><em>every movement.</em></motion.h1><motion.p initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:.8,delay:.28 }}>Continuous passive motion, thoughtfully engineered<br className="desktop-break"/> to help bring movement back into reach.</motion.p><motion.div className="hero-actions" initial={{ opacity:0,y:10 }} animate={{ opacity:1,y:0 }} transition={{ duration:.65,delay:.4 }}><a className="button-black" href="#meet-technology">Explore technology <ArrowDown size={15}/></a><Link className="button-portal" to="/login">Access portal <ArrowRight size={15}/></Link></motion.div></div>
+        <div className="hero-proof" aria-label="Care platform features"><span><Activity size={15}/> Guided movement</span><span><ShieldCheck size={15}/> Therapist-led plans</span><span><Radio size={15}/> Connected care</span></div>
       </section>
 
       <section id="meet-technology" ref={showcaseRef} className="showcase-section">
         <div className="showcase-heading" data-reveal><div className="launch-eyebrow"><span/> INSIDE ELBOW CPM <i>—</i> PRODUCT FILM</div><h2>Engineering Movement.<br/><em>Enabling Recovery.</em></h2><p>Discover the technology behind intelligent elbow rehabilitation.</p></div>
-        <motion.div className={`showcase-video-frame${showcaseVisible?' is-visible':''}`} initial={reduced?false:{opacity:0,y:28}} animate={{opacity:showcaseVisible?1:0,y:showcaseVisible?0:28}} transition={{duration:reduced?0:.8,ease:[.22,1,.36,1]}}>
+        <div className="showcase-video-frame">
           <video ref={showcaseVideo} className="showcase-video" src="/assets/videos/elbow-cpm-showcase.mp4" muted loop playsInline preload="metadata" aria-label="Cinematic product film showing the ELBOW CPM brace assembling and demonstrating its motorized elbow joint" />
           <div className="video-corner video-corner-tl">ELBOW CPM <i>·</i> EC—01</div><div className="video-corner video-corner-br"><span/> PRECISION MOTION SYSTEM</div>
-        </motion.div>
+        </div>
         <div className="showcase-features">
           <div className="feature-intro" data-reveal><span>ENGINEERED AROUND THE ELBOW</span><h3>Every detail<br/>has a purpose.</h3><p>From the first adjustment to every guided cycle, thoughtful engineering supports the therapy experience.</p></div>
           <div className="feature-list">

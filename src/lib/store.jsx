@@ -167,7 +167,7 @@ export function CPMProvider({ children }) {
     angle: 0, angle2: 0, difference: 0, target: defaultRx.max, hold: defaultRx.max,
     min: defaultRx.min, max: defaultRx.max, freq: defaultRx.freq, duration: defaultRx.duration,
     phase: 0, elapsed: 0, cycles: 0, status: 'idle', freqMeas: 0, speed: 1, clock: 0,
-    activePatientId: null
+    activePatientId: null, activeScheduleId: null
   })
 
   const selectedRef = useRef(selectedId)
@@ -178,6 +178,89 @@ export function CPMProvider({ children }) {
     setToasts((t) => [...t.slice(-3), { id, message, tone }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800)
   }, [])
+
+  const addPatientNotification = useCallback((patient, title, body, type = 'session') => {
+    if (!patient) return
+    const notification = {
+      id: `N-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      patientId: patient.id,
+      title,
+      body,
+      type,
+      time: new Date().toISOString(),
+      tone: 'lime'
+    }
+    setNotifications((items) => [notification, ...items])
+  }, [])
+
+  const schedulePatientSession = useCallback((patientId, sessionAt, plan = 'CPM therapy') => {
+    const patient = patients.find((item) => item.id === patientId)
+    if (!patient || !sessionAt || new Date(sessionAt).getTime() <= Date.now()) {
+      notify('Choose a future date and time for the session.', 'ember')
+      return false
+    }
+    const item = {
+      id: `SCH-${Date.now().toString(36).toUpperCase()}`,
+      scheduledAt: new Date(sessionAt).toISOString(),
+      plan: plan.trim() || 'CPM therapy',
+      status: 'Scheduled',
+      createdAt: new Date().toISOString()
+    }
+    setPatients((rows) => rows.map((row) => row.id === patientId
+      ? { ...row, status: row.status === 'In session' ? row.status : 'Scheduled', scheduledSessions: [item, ...(row.scheduledSessions || [])], next: new Date(item.scheduledAt).toLocaleString() }
+      : row))
+    addPatientNotification(patient, 'A therapy session was scheduled', `${item.plan} · ${new Date(item.scheduledAt).toLocaleString()}`, 'session_scheduled')
+    notify(`Session scheduled for ${patient.name}.`, 'lime')
+    return true
+  }, [patients, addPatientNotification, notify])
+
+  const alertPatientSession = useCallback((patientId, sessionId) => {
+    const patient = patients.find((item) => item.id === patientId)
+    const session = patient?.scheduledSessions?.find((item) => item.id === sessionId)
+    if (!patient || !session) return
+    addPatientNotification(patient, 'Reminder: therapy session', `${session.plan} · ${new Date(session.scheduledAt).toLocaleString()}. Open your Session tab to join.`, 'session_reminder')
+    notify(`Session reminder sent to ${patient.name}.`, 'lime')
+  }, [patients, addPatientNotification, notify])
+
+  const joinPatientSession = useCallback((patientId) => {
+    const patient = patients.find((item) => item.id === patientId)
+    if (!patient || patient.status !== 'In session') return false
+    const joinedAt = new Date().toISOString()
+    setPatients((rows) => rows.map((item) => item.id === patientId ? { ...item, sessionJoinedAt: joinedAt } : item))
+    setNotifications((items) => [{
+      id: `N-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      patientId,
+      title: `${patient.name} joined the session`,
+      body: 'The patient opened the session view.',
+      type: 'patient_joined',
+      time: joinedAt,
+      tone: 'lime'
+    }, ...items])
+    notify('You joined your therapist’s session view.', 'lime')
+    return true
+  }, [patients, notify])
+
+  const createPatientBill = useCallback((patientId, bill) => {
+    const amount = Math.max(0, Number(bill.amount) || 0)
+    if (!amount || !bill.title?.trim()) return false
+    const invoice = {
+      id: `INV-${Date.now().toString(36).toUpperCase()}`,
+      title: bill.title.trim(),
+      amount,
+      dueDate: bill.dueDate || '',
+      createdAt: new Date().toISOString(),
+      status: 'Unpaid'
+    }
+    setPatients((rows) => rows.map((patient) => {
+      if (patient.id !== patientId) return patient
+      const fees = patient.fees || { total: 0, paid: 0, payments: [] }
+      return { ...patient, fees: { ...fees, total: (Number(fees.total) || 0) + amount, invoices: [invoice, ...(fees.invoices || [])] } }
+    }))
+    const patient = patients.find((item) => item.id === patientId)
+    addPatientNotification(patient, 'New bill available', `${invoice.title} · ₹${amount.toLocaleString('en-IN')}`, 'billing')
+    notify('Bill added to the patient ledger.', 'lime')
+    return true
+  }, [patients, addPatientNotification, notify])
 
   // Sync settings into live
   useEffect(() => {
@@ -220,10 +303,14 @@ export function CPMProvider({ children }) {
     setPatients((prevList) =>
       prevList.map((pt) => {
         if (pt.id === currentActivePatientId) {
+          const scheduledSessions = (pt.scheduledSessions || []).map((session) => session.id === L.activeScheduleId
+            ? { ...session, status: kind === 'completed' ? 'Completed' : 'Ended', finishedAt: new Date().toISOString() }
+            : session)
           return {
             ...pt,
             device: 'offline', // Device goes offline to respective patient
             status: kind === 'completed' ? 'Completed' : 'Idle',
+            scheduledSessions,
             last: 'Today, ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
           }
         }
@@ -231,11 +318,13 @@ export function CPMProvider({ children }) {
       })
     )
 
-    // Push notification regarding session completion
+    // In-app notification regarding session completion.
     const newNotifId = Date.now()
     setNotifications((prev) => [
       {
         id: newNotifId,
+        patientId: currentActivePatientId,
+        type: 'session_completed',
         title: `${patName} completed session`,
         body: `Continuous passive motion session of ${Math.max(1, Math.round(L.elapsed / 60))} min finished. Device disconnected and offline.`,
         time: 'Just now',
@@ -251,6 +340,7 @@ export function CPMProvider({ children }) {
     L.elapsed = 0
     L.cycles = 0
     L.activePatientId = null
+    L.activeScheduleId = null
 
     if (kind === 'completed') notify(`Session complete — ${cyc} cycles delivered. Device set to offline.`, 'lime')
     else if (kind === 'ended') notify('Session ended. Device offline.', 'ink')
@@ -490,18 +580,26 @@ export function CPMProvider({ children }) {
       return
     }
 
-    // Set device to connected for the respective patient during live session
-    setPatients((prev) =>
-      prev.map((p) => p.id === activePatId ? { ...p, device: 'connected', status: 'In session' } : p)
-    )
+    const scheduledSession = patients.find((patient) => patient.id === activePatId)?.scheduledSessions
+      ?.filter((session) => session.status === 'Scheduled')
+      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0]
+    setPatients((prev) => prev.map((p) => p.id === activePatId ? {
+      ...p,
+      device: 'connected',
+      status: 'In session',
+      sessionJoinedAt: null,
+      scheduledSessions: (p.scheduledSessions || []).map((session) => session.id === scheduledSession?.id ? { ...session, status: 'In session' } : session)
+    } : p))
 
     L.activePatientId = activePatId
+    L.activeScheduleId = scheduledSession?.id || null
     L.phase = 0
     L.elapsed = 0
     L.cycles = 0
     L.status = 'running'
+    addPatientNotification(patients.find((patient) => patient.id === activePatId), 'Your therapy session has started', 'Your therapist started the CPM session. Open the Session tab to join.', 'session_started')
     notify('Session started · Real-time monitoring active', 'lime')
-  }, [patients, notify])
+  }, [patients, notify, addPatientNotification])
 
   const pause = useCallback(() => {
     if (live.current.status === 'running') {
@@ -561,6 +659,7 @@ export function CPMProvider({ children }) {
     role, setRole, loginWithEmail, registerDoctor,
     doctors, currentDoctor, currentDoctorId, setCurrentDoctorId, addDoctor,
     patients, selected: activePat, selectedId, selectPatient, addPatient, assignPatientDoctor, recordPatientPayment,
+    schedulePatientSession, alertPatientSession, joinPatientSession, createPatientBill,
     query, setQuery,
     settings, updateSetting, canEdit,
     prefs: { ...prefs, deviceOnline: isOnline }, setPref,

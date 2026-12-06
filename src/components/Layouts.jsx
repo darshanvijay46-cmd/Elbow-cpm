@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { Activity, BarChart3, Bell, Cpu, FileText, Gauge, Home, LogOut, Search, Settings, User, Users, Wifi, X, TrendingUp, Play, HeartPulse, Moon, Sun } from 'lucide-react'
+import { Activity, BarChart3, Bell, Cpu, FileText, Gauge, Home, LogOut, Search, Settings, User, Users, Wifi, X, TrendingUp, Play, HeartPulse, Moon, Sun, CreditCard } from 'lucide-react'
 import { useCPM } from '../lib/store'
 import { useTheme } from '../lib/theme'
 import { THERAPIST, DEVICE, NOTIFICATIONS } from '../lib/data'
@@ -70,7 +70,7 @@ export function Toasts() {
 /* ------------------------------ Therapist ------------------------------ */
 const NAV = [
   ['Overview', '/therapist/dashboard', Gauge], ['Patients', '/therapist/patients', Users], ['Device Control', '/therapist/device-control', Cpu],
-  ['Live Monitoring', '/therapist/monitoring', Activity], ['Sessions', '/therapist/sessions', Play], ['Reports', '/therapist/reports', FileText], ['Settings', '/therapist/settings', Settings]
+  ['Live Monitoring', '/therapist/monitoring', Activity], ['Sessions', '/therapist/sessions', Play], ['Billing', '/therapist/billing', CreditCard], ['Reports', '/therapist/reports', FileText], ['Settings', '/therapist/settings', Settings]
 ]
 
 function Pop({ open, children, className }) {
@@ -138,9 +138,9 @@ function TopBar() {
           <Bell size={18} className="text-slate-700" />
           {unread > 0 && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-ember" />}
         </button>
-        <Pop open={openN} className="right-0 top-14 w-[360px] max-w-[calc(100vw-2rem)] p-2">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100">
-            <span className="font-display font-bold text-slate-900">Notifications ({unread} new)</span>
+        <Pop open={openN} className="notification-pop right-0 top-14 w-[360px] max-w-[calc(100vw-2rem)] p-2">
+          <div className="notification-heading flex items-center justify-between px-3 py-2 border-b border-slate-100">
+            <span className="font-display font-bold">Notifications ({unread} new)</span>
             {unread > 0 && (
               <button onClick={markAllNotifsRead} className="text-xs font-semibold text-volt hover:underline">
                 Mark all read
@@ -154,15 +154,16 @@ function TopBar() {
                 <button
                   key={n.id}
                   onClick={() => markNotifRead(n.id)}
+                  data-read={isCheckedOut}
                   className={cn(
-                    'flex w-full gap-3 rounded-xl p-3 text-left transition-colors border-b border-slate-50 last:border-0',
+                    'notification-item flex w-full gap-3 rounded-xl p-3 text-left transition-colors border-b border-slate-50 last:border-0',
                     isCheckedOut ? 'opacity-65 hover:bg-slate-50' : 'bg-slate-50/70 hover:bg-slate-100/70'
                   )}
                 >
                   <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', isCheckedOut ? 'bg-slate-300' : 'bg-lime shadow-xs')} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <span className={cn('text-sm font-semibold truncate', isCheckedOut ? 'text-slate-600' : 'text-slate-900')}>
+                      <span className={cn('notification-title text-sm font-semibold truncate', isCheckedOut ? 'text-slate-600' : 'text-slate-900')}>
                         {n.title}
                       </span>
                       {isCheckedOut ? (
@@ -171,8 +172,8 @@ function TopBar() {
                         <span className="text-[10px] text-lime-dark font-extrabold uppercase">New</span>
                       )}
                     </div>
-                    <span className="block text-xs text-slate-500 mt-0.5">{n.body}</span>
-                    <span className="mt-1 block text-[11px] text-slate-400">{n.time}</span>
+                    <span className="notification-body block text-xs text-slate-500 mt-0.5">{n.body}</span>
+                    <span className="notification-time mt-1 block text-[11px] text-slate-400">{n.time}</span>
                   </div>
                 </button>
               )
@@ -276,14 +277,17 @@ export function TherapistLayout() {
 }
 
 /* ------------------------------- Patient ------------------------------- */
-const PNAV = [['Home', '/patient/dashboard', Home], ['Rehabilitation', '/patient/rehabilitation', HeartPulse], ['Session', '/patient/session', Play], ['Progress', '/patient/progress', TrendingUp], ['Profile', '/patient/profile', User]]
+const PNAV = [['Home', '/patient/dashboard', Home], ['Rehabilitation', '/patient/rehabilitation', HeartPulse], ['Session', '/patient/session', Play], ['Progress', '/patient/progress', TrendingUp], ['Billing', '/patient/billing', CreditCard], ['Profile', '/patient/profile', User]]
 
 export function PatientLayout() {
-  const { setRole, selectPatient, selected, selectedId, prefs, snap } = useCPM()
+  const { setRole, selectPatient, selected, selectedId, prefs, snap, notifications, readNotifIds, markNotifRead } = useCPM()
   const { isDark, toggleTheme } = useTheme()
   const nav = useNavigate()
+  const [openN, setOpenN] = useState(false)
   useEffect(() => { setRole('patient') }, [setRole])
   const live = snap.status === 'running'
+  const patientNotifications = notifications.filter((notification) => notification.patientId === selectedId)
+  const unreadPatient = patientNotifications.filter((notification) => !readNotifIds.includes(notification.id)).length
   return (
     <div className="min-h-screen text-slate-800 relative">
       {/* Dynamic atmospheric orbs */}
@@ -309,6 +313,20 @@ export function PatientLayout() {
             <DeviceDot status={prefs.deviceOnline ? 'connected' : 'offline'} label={false} />
             {prefs.deviceOnline ? 'Device online' : 'Device offline'}
           </div>
+          <div className="relative">
+            <button onClick={() => setOpenN((open) => !open)} aria-label={`Notifications${unreadPatient ? `, ${unreadPatient} unread` : ''}`} className="relative grid h-10 w-10 place-items-center rounded-full border border-slate-200/80 bg-white/90 shadow-sm text-slate-700">
+              <Bell size={17}/>{unreadPatient > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-ember"/>}
+            </button>
+            <Pop open={openN} className="notification-pop right-0 top-12 w-[340px] max-w-[calc(100vw-2rem)] p-2">
+              <div className="notification-heading flex items-center justify-between border-b border-slate-100 px-3 py-2"><b className="text-sm">Your notifications ({unreadPatient} new)</b>{unreadPatient > 0 && <button onClick={() => patientNotifications.forEach((notification) => markNotifRead(notification.id))} className="text-xs font-semibold text-volt">Mark read</button>}</div>
+              <div className="max-h-72 overflow-y-auto">
+                {patientNotifications.map((notification) => <button key={notification.id} data-read={readNotifIds.includes(notification.id)} onClick={() => { markNotifRead(notification.id); if (notification.type?.startsWith('session_')) nav('/patient/session'); setOpenN(false) }} className="notification-item flex w-full gap-3 border-b border-line p-3 text-left last:border-0 hover:bg-bg">
+                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${readNotifIds.includes(notification.id) ? 'bg-slate-300' : 'bg-lime-dark'}`}/><span><b className="notification-title block text-sm">{notification.title}</b><span className="notification-body mt-0.5 block text-xs text-mute">{notification.body}</span><time className="notification-time mt-1 block text-[11px] text-mute">{new Date(notification.time).toLocaleString()}</time></span>
+                </button>)}
+                {patientNotifications.length === 0 && <div className="p-5 text-center text-sm text-mute">No new updates yet.</div>}
+              </div>
+            </Pop>
+          </div>
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"
@@ -323,10 +341,10 @@ export function PatientLayout() {
         </div>
       </header>
       <main className="px-4 pb-28 pt-4 sm:px-8 lg:pb-12"><PageTransition /></main>
-      <nav className="fixed inset-x-3 bottom-3 z-40 flex justify-between rounded-3xl border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_12px_36px_rgba(15,23,42,0.12)] backdrop-blur-md lg:hidden">
+      <nav className="fixed inset-x-2 bottom-2 z-40 flex justify-between gap-0.5 rounded-3xl border border-slate-200/90 bg-white/95 p-1 shadow-[0_12px_36px_rgba(15,23,42,0.12)] backdrop-blur-md lg:hidden">
         {PNAV.map(([label, to, Icon]) => (
-          <NavLink key={to} to={to} className={({ isActive }) => cn('flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[10px] font-bold transition-all', isActive ? 'bg-slate-900 text-white' : 'text-slate-500')}>
-            <Icon size={18} />{label === 'Rehabilitation' ? 'Rehab' : label}
+          <NavLink key={to} to={to} className={({ isActive }) => cn('flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-2 text-[9px] font-bold transition-all', isActive ? 'bg-slate-900 text-white' : 'text-slate-500')}>
+            <Icon size={17} />{label === 'Rehabilitation' ? 'Rehab' : label}
           </NavLink>
         ))}
       </nav>

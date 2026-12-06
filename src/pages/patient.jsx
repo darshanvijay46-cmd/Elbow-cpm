@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from 'recharts'
-import { ArrowRight, CalendarClock, Flame, Lock, Mail, Phone, Play, Pause, RotateCw, OctagonAlert, Target, Trophy, CheckCircle2, Moon, Sun, CreditCard, IndianRupee, QrCode, CheckCircle, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CalendarClock, Flame, Lock, Mail, Phone, Play, Pause, RotateCw, OctagonAlert, Target, Trophy, CheckCircle2, Moon, Sun, CreditCard, IndianRupee, QrCode, CheckCircle, ShieldCheck, BellRing } from 'lucide-react'
 import { useCPM } from '../lib/store'
 import { useTheme } from '../lib/theme'
 import { useScrollFx } from '../lib/fx'
@@ -49,6 +49,9 @@ export function PatientHome() {
   const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
   const first = selected.name.split(' ')[0]
   const todayDone = log.filter((session) => session.patientId === selected.id && session.createdAt && new Date(session.createdAt).toDateString() === new Date().toDateString()).length
+  const upcomingSession = (selected.scheduledSessions || [])
+    .filter((session) => session.status === 'Scheduled' && new Date(session.scheduledAt).getTime() > Date.now())
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0]
   if (!selectedId) {
     return (
       <div className="mx-auto flex min-h-[55vh] max-w-[720px] items-center justify-center">
@@ -69,7 +72,7 @@ export function PatientHome() {
           <Rise><div className="label">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div></Rise>
           <Rise><h1 className="mt-3 font-display text-5xl font-bold leading-[1.02] tracking-tight sm:text-7xl">{greet},<br />{first}.</h1></Rise>
           <Rise><p className="mt-5 max-w-md text-[17px] leading-relaxed text-mute">Your range of motion has improved by <b className="text-ink">{selected.rom.now - selected.rom.start}°</b> since you started. Keep the rhythm going.</p></Rise>
-          <Rise className="mt-7 flex flex-wrap gap-3"><Button size="lg" variant="lime" icon={Play} onClick={() => nav('/patient/session')}>Start today’s session</Button><Button size="lg" variant="ghost" onClick={() => nav('/patient/rehabilitation')}>View my arm <ArrowRight size={18} /></Button></Rise>
+          <Rise className="mt-7 flex flex-wrap gap-3"><Button size="lg" variant="lime" icon={selected.status === 'In session' ? BellRing : Play} onClick={() => nav('/patient/session')}>{selected.status === 'In session' ? 'Join live session' : 'Start today’s session'}</Button><Button size="lg" variant="ghost" onClick={() => nav('/patient/rehabilitation')}>View my arm <ArrowRight size={18} /></Button></Rise>
         </Stagger>
       </div>
 
@@ -87,7 +90,7 @@ export function PatientHome() {
           <Rise>
             <Card className="flex items-center gap-5 p-6">
               <div className="grid h-14 w-14 place-items-center rounded-2xl bg-lime"><CalendarClock size={24} /></div>
-              <div className="flex-1"><div className="label">Next scheduled session</div><div className="font-display text-2xl font-bold">{selected.next}</div><div className="text-sm text-mute">{settings.duration} min · {settings.min}°–{settings.max}° · {settings.freq} cpm</div></div>
+              <div className="flex-1"><div className="label">Next scheduled session</div><div className="font-display text-xl font-bold">{upcomingSession ? new Date(upcomingSession.scheduledAt).toLocaleString() : selected.next}</div><div className="text-sm text-mute">{upcomingSession?.plan || `${settings.duration} min · ${settings.min}°–${settings.max}° · ${settings.freq} cpm`}</div></div>
               <StatusBadge status={snap.status === 'running' ? 'In session' : 'Scheduled'} />
             </Card>
           </Rise>
@@ -156,8 +159,9 @@ export function PatientRehab() {
 
 /* ----------------------------- Active session -------------------------- */
 export function PatientSession() {
-  const { snap, settings, start, pause, resume, end, estop, resetEstop, prefs, motor } = useCPM()
+  const { selected, snap, settings, start, pause, resume, end, estop, resetEstop, prefs, motor, joinPatientSession } = useCPM()
   const s = snap.status
+  const remoteSession = selected.status === 'In session' && s === 'idle'
   const total = settings.duration * 60
   const progress = Math.min(1, snap.elapsed / total)
   const locked = s === 'estop'
@@ -166,6 +170,7 @@ export function PatientSession() {
       <Stagger className="text-center">
         <Rise><div className="label">Active session</div><h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">{s === 'running' ? 'Relax. The motor is moving your arm.' : s === 'paused' ? 'Session paused.' : locked ? 'Emergency stop engaged.' : 'Ready when you are.'}</h1></Rise>
       </Stagger>
+      {remoteSession && <Card className="mt-5 flex flex-wrap items-center justify-between gap-3 border-lime/40 bg-lime/10 p-4" role="status"><div><div className="font-display font-bold">Your therapist has started a session</div><div className="text-sm text-mute">Join to open your session view. The device remains under therapist control.</div></div><Button variant="lime" icon={Play} onClick={() => joinPatientSession(selected.id)} disabled={Boolean(selected.sessionJoinedAt)}>{selected.sessionJoinedAt ? 'Session joined' : 'Join session'}</Button></Card>}
       <div className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card className="flex flex-col items-center justify-center p-6 sm:p-10">
           <Ring value={progress} size={320} stroke={16} color={locked ? '#F04444' : '#C6F550'} duration={0.35}>
@@ -182,13 +187,13 @@ export function PatientSession() {
         </Card>
 
         <div className="grid gap-4">
-          <Card className="flex flex-col items-center p-6">
-            <div className="label self-start">Live movement</div>
-            <AngleDial size={320} className="mt-3 w-full max-w-[340px]" />
+          <Card className="flex flex-col items-center overflow-hidden p-4">
+            <div className="label self-start">Live movement · 3D arm model</div>
+            <ElbowArm3D className="mt-2 h-[280px] w-full" toolbar={false} camera={[1.2, 1.8, 9.5]} />
           </Card>
           <Card className="p-5">
             <div className="grid grid-cols-2 gap-3">
-              {s === 'idle' && <Button size="lg" variant="lime" icon={Play} className="col-span-2" onClick={start} disabled={!prefs.deviceOnline}>{prefs.deviceOnline ? 'Start session' : 'Device offline'}</Button>}
+              {s === 'idle' && !remoteSession && <Button size="lg" variant="lime" icon={Play} className="col-span-2" onClick={start} disabled={!prefs.deviceOnline}>{prefs.deviceOnline ? 'Start session' : 'Device offline'}</Button>}
               {s === 'running' && <Button size="lg" variant="dark" icon={Pause} onClick={pause}>Pause</Button>}
               {s === 'paused' && <Button size="lg" variant="lime" icon={RotateCw} onClick={resume}>Resume</Button>}
               {(s === 'running' || s === 'paused') && <Button size="lg" variant="ghost" onClick={end}>End session</Button>}
