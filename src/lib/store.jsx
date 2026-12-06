@@ -49,6 +49,38 @@ export function CPMProvider({ children }) {
     return doc
   }, [])
 
+  const registerDoctor = useCallback(async (newDoc) => {
+    const state = await loadBackendState()
+    const doctors = Array.isArray(state.doctors) ? state.doctors : []
+    const email = newDoc.email.trim().toLowerCase()
+    if (doctors.some((doctor) => doctor.email?.trim().toLowerCase() === email)) {
+      throw new Error('A doctor account already uses this email.')
+    }
+
+    const doctor = {
+      id: 'DOC-' + Date.now().toString(36).toUpperCase(),
+      name: newDoc.name.trim(),
+      short: 'Dr. ' + newDoc.name.trim().replace(/^Dr\.\s*/i, '').split(' ')[0],
+      role: 'Physiotherapist',
+      clinic: newDoc.clinic.trim() || 'Rehabilitation Center',
+      email
+    }
+    await saveBackendState({ ...state, doctors: [...doctors, doctor] })
+
+    const savedState = await loadBackendState()
+    setDoctors(Array.isArray(savedState.doctors) ? savedState.doctors : [])
+    setCurrentDoctorId(doctor.id)
+    setRole('therapist')
+    setPatients(Array.isArray(savedState.patients) ? savedState.patients : [])
+    setSelectedId(savedState.patients?.[0]?.id || '')
+    setLog(Array.isArray(savedState.sessions) ? savedState.sessions : [])
+    setNotifications(Array.isArray(savedState.notifications) ? savedState.notifications : [])
+    setReadNotifIds(Array.isArray(savedState.readNotifIds) ? savedState.readNotifIds : [])
+    backendRevision.current = Number(savedState.revision) || 0
+    setBackendReady(true)
+    return doctor
+  }, [])
+
   const [patients, setPatients] = useState([])
   const [selectedId, setSelectedId] = useState('')
 
@@ -526,7 +558,7 @@ export function CPMProvider({ children }) {
   const deviceStatus = !isOnline ? 'Offline' : snap.status === 'estop' ? 'Locked' : 'Connected'
 
   const value = {
-    role, setRole, loginWithEmail,
+    role, setRole, loginWithEmail, registerDoctor,
     doctors, currentDoctor, currentDoctorId, setCurrentDoctorId, addDoctor,
     patients, selected: activePat, selectedId, selectPatient, addPatient, assignPatientDoctor, recordPatientPayment,
     query, setQuery,

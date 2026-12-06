@@ -34,13 +34,16 @@ export default function Login() {
   const [params, setParams] = useSearchParams()
   const role = params.get('role') === 'patient' ? 'patient' : 'therapist'
   const reduced = useReducedMotion()
-  const { loginWithEmail } = useCPM()
+  const { loginWithEmail, registerDoctor } = useCPM()
   const { theme, toggleTheme, isDark } = useTheme()
   const [email, setEmail] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPin, setShowPin] = useState(false)
+  const [isRegistering, setIsRegistering] = useState(false)
+  const [doctorName, setDoctorName] = useState('')
+  const [clinicName, setClinicName] = useState('')
   const [angle, setAngle] = useState(35)
   const emailRef = useRef(null)
 
@@ -94,10 +97,32 @@ export default function Login() {
     }
   }
 
+  async function register(event) {
+    event.preventDefault()
+    if (!doctorName.trim()) {
+      setError('Enter your name.')
+      return
+    }
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter a valid email address.')
+      return
+    }
+    setLoading(true)
+    try {
+      await registerDoctor({ name: doctorName, email, clinic: clinicName })
+      setError('')
+      window.setTimeout(() => navigate('/therapist/dashboard'), reduced ? 0 : 350)
+    } catch (registrationError) {
+      setError(registrationError.message || 'Could not create your doctor account. Please try again.')
+      setLoading(false)
+    }
+  }
+
   const setRole = (nextRole) => {
     setParams({ role: nextRole }, { replace: true })
     setEmail('')
     setPin('')
+    setIsRegistering(false)
   }
 
   const isTherapist = role === 'therapist'
@@ -233,11 +258,10 @@ export default function Login() {
             </div>
 
             <h2>
-              Welcome<br />
-              back.
+              {isRegistering ? <>Create your<br /><em>doctor account.</em></> : <>Welcome<br />back.</>}
             </h2>
             <p className="auth-intro">
-              Sign in to continue to your {isTherapist ? 'care workspace' : 'recovery dashboard'}.
+              {isRegistering ? 'Register to set up your therapist workspace.' : `Sign in to continue to your ${isTherapist ? 'care workspace' : 'recovery dashboard'}.`}
             </p>
 
             <div className="role-switch" aria-label="Select portal role">
@@ -257,7 +281,28 @@ export default function Login() {
               </button>
             </div>
 
-            <form className="auth-form" onSubmit={submit} noValidate>
+            {isRegistering ? <form className="auth-form" onSubmit={register} noValidate>
+              <label htmlFor="doctor-name">Full name</label>
+              <input id="doctor-name" name="name" autoComplete="name" value={doctorName} onChange={(e) => { setDoctorName(e.target.value); setError('') }} placeholder="Dr. Your Name" />
+
+              <label htmlFor="auth-email">Work email</label>
+              <input ref={emailRef} id="auth-email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} placeholder="you@clinic.com" />
+
+              <label htmlFor="clinic-name">Clinic name <span className="text-slate-500">(optional)</span></label>
+              <input id="clinic-name" name="clinic" value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="Rehabilitation Center" />
+
+              <p className="text-xs text-slate-500">Account access currently uses email only. Password/PIN verification is not implemented yet.</p>
+
+              <AnimatePresence>
+                {error && <motion.p id="auth-error" className="auth-error" role="alert" initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{error}</motion.p>}
+              </AnimatePresence>
+
+              <button type="submit" className="auth-submit" disabled={loading}>
+                <span>{loading ? 'Creating your account' : 'Create doctor account'}</span>
+                <ArrowRight size={16} />
+              </button>
+              <button type="button" className="w-full pt-2 text-sm text-slate-500 hover:text-ink" onClick={() => { setIsRegistering(false); setError('') }}>Back to sign in</button>
+            </form> : <form className="auth-form" onSubmit={submit} noValidate>
               <label htmlFor="auth-email">Registered email</label>
               <input
                 ref={emailRef}
@@ -314,7 +359,8 @@ export default function Login() {
                 <span>{loading ? 'Preparing your workspace' : `Continue as ${isTherapist ? 'therapist' : 'patient'}`}</span>
                 <ArrowRight size={16} />
               </button>
-            </form>
+              {isTherapist && <button type="button" className="w-full pt-2 text-sm text-slate-500 hover:text-ink" onClick={() => { setIsRegistering(true); setError('') }}>New here? Register as a doctor</button>}
+            </form>}
 
             {/* Interactive hint */}
             <div className="mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-500 text-center">
